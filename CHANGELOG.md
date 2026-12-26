@@ -9,6 +9,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-26
+
+Two fixes to the duplicates gallery in Cram Studio. The `cram` command line and the engine are the
+same as in 2.0.0 and take the new number so that every part of a release carries one version.
+
+**Cram Studio for macOS is still not signed by Apple.** The 2.0.0 notes said this update would be
+signed. It is not: signing and notarization with Apple are not in place yet, and the first fix below
+should not wait for them. macOS still blocks the app the first time it is opened. To open it: drag
+Cram from the DMG to Applications, open it once, then go to System Settings > Privacy & Security and
+press Open Anyway, which stays available for about an hour after the blocked attempt. macOS asks for
+your login password, once.
+
+The Firefox add-on is unchanged and stays at 1.1.0.
+
+### Fixed
+
+- **Cram Studio no longer runs out of memory when a large duplicates gallery is scrolled quickly.**
+  Every file that crossed the screen was asked for a thumbnail, and each request decoded its whole
+  image at the same time as all the others. One report came from a Mac where this filled memory
+  until the system stopped responding. Studio now decodes at most four thumbnails and two full-size
+  previews at a time, and no longer makes a thumbnail for a file that has already scrolled out of
+  view.
+
+- **The duplicates gallery's "selected" count matches the files that are ticked.** It could read
+  higher than what was ticked. A file whose path contains `|` was counted as two. Files selected in
+  an earlier scan stayed selected, unseen, after a new one. A file shown in both an identical set
+  and a look-alike set was ticked in only one of them, and its size was counted twice. Each tab now
+  also says how many of its own files are selected, since a selection can span both tabs.
+
 ## [2.0.0] - 2026-11-27
 
 A redesigned Cram Studio, the first Cram Studio for macOS, and engine fixes for ZIP times, `.cram`
@@ -982,4 +1011,5 @@ Full policy, scope and reporting channel: [`SECURITY.md`](SECURITY.md).
 [1.3.1]: https://github.com/lukr54/cram/releases/tag/v1.3.1
 [1.3.2]: https://github.com/lukr54/cram/releases/tag/v1.3.2
 [2.0.0]: https://github.com/lukr54/cram/releases/tag/v2.0.0
-[Unreleased]: https://github.com/lukr54/cram/compare/v2.0.0...HEAD
+[2.0.1]: https://github.com/lukr54/cram/releases/tag/v2.0.1
+[Unreleased]: https://github.com/lukr54/cram/compare/v2.0.1...HEAD
