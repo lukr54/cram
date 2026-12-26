@@ -5785,13 +5785,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ## MIT License
 
 Applies to:
-- `cram-cli` 2.0.0
-- `cram-core` 2.0.0
-- `cram-extract` 2.0.0
-- `cram-mount` 2.0.0
-- `cram-recovery` 2.0.0
-- `cram-shell` 2.0.0
-- `cram-sign` 2.0.0
+- `cram-cli` 2.0.1
+- `cram-core` 2.0.1
+- `cram-extract` 2.0.1
+- `cram-mount` 2.0.1
+- `cram-recovery` 2.0.1
+- `cram-shell` 2.0.1
+- `cram-sign` 2.0.1
 - `rdm-core` 0.1.0
 - `brotli-decompressor` 5.0.3
 - `default-boxed-derive` 0.2.0
