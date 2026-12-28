@@ -290,7 +290,8 @@ pub fn extract(
     // Cancelling should leave the destination as it was found, so the engines record what they
     // bring into existence and nothing else. See `unwind`: a file that was already there is never
     // ours to remove, even when this run overwrote it.
-    // It also carries the archive's download quarantine onto everything extracted (macOS only).
+    // It also carries the archive's download mark onto what is extracted: the quarantine on macOS,
+    // the Zone.Identifier stream on Windows.
     let created = unwind::CreatedLog::marking(quarantine::Mark::of(path));
 
     // Random-access (ZIP, 7z, `.cram`, ISO 9660) → tuned parallel per-entry; everything else

@@ -673,7 +673,7 @@ impl Archive {
                     continue;
                 }
             };
-            mark.apply_open(&f);
+            mark.apply_open(&f, &path);
             let mut w = io::BufWriter::new(f);
             let mut outcome = self.write_entry(i, &mut w);
             if outcome.is_ok() {
@@ -757,7 +757,15 @@ fn create_dest(p: &Path) -> io::Result<File> {
 /// it, as `unzip`, `ditto` and `bsdtar` do: the archive's value, byte for byte, on every file and on
 /// every directory this run makes. Without it Gatekeeper never sees a program that arrived inside a
 /// downloaded archive. The same rule as cram-core's `engine::quarantine`, written again here because
-/// this crate shares no code with it. A no-op on other platforms and for an unmarked archive.
+/// this crate shares no code with it.
+///
+/// On Windows the mark is the `Zone.Identifier` stream, from which Windows and Office decide how
+/// far to trust a file. Here the archive's zone is written on every file and on no directory, as
+/// Explorer's zip folder does, and nothing else from the archive's stream is carried over: where a
+/// download came from is the user's own history. Without it, what came out of a downloaded archive
+/// or a downloaded self-extractor looked like a file made on this machine (GHSA-7234-4wfv-ppp6).
+///
+/// A no-op on other platforms and for an unmarked archive.
 mod quarantine {
     use std::path::Path;
 
@@ -769,9 +777,10 @@ mod quarantine {
             Mark(imp::read(path))
         }
 
-        pub fn apply_open(&self, f: &std::fs::File) {
+        /// `f` is open at `path`. macOS writes through the handle, Windows by the name.
+        pub fn apply_open(&self, f: &std::fs::File, path: &Path) {
             if let Some(v) = &self.0 {
-                imp::write_open(f, v);
+                imp::write_open(f, path, v);
             }
         }
 
@@ -825,7 +834,7 @@ mod quarantine {
             Some(buf)
         }
 
-        pub fn write_open(f: &std::fs::File, v: &[u8]) {
+        pub fn write_open(f: &std::fs::File, _path: &Path, v: &[u8]) {
             // SAFETY: the descriptor lives as long as `f`; `v` is valid for its length.
             unsafe {
                 libc::fsetxattr(
@@ -857,13 +866,130 @@ mod quarantine {
         }
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    mod imp {
+        use std::ffi::OsString;
+        use std::fs::{File, OpenOptions};
+        use std::io::{Read, Write};
+        use std::os::windows::fs::OpenOptionsExt;
+        use std::path::Path;
+
+        /// Open a link itself rather than what it names, should the path have become one since the
+        /// file was created.
+        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+        const READ_CAP: u64 = 64 << 10;
+        /// The Internet zone: what a browser writes on a download.
+        const INTERNET: u8 = 3;
+
+        /// A bare one-letter name gets `.\` in front: `a:Zone.Identifier` alone names a file on
+        /// drive A.
+        fn stream_of(path: &Path) -> OsString {
+            let bare = path.parent().is_none_or(|d| d.as_os_str().is_empty());
+            let mut s = OsString::new();
+            if bare {
+                s.push(".\\");
+            }
+            s.push(path.as_os_str());
+            s.push(":Zone.Identifier");
+            s
+        }
+
+        /// The zone the stream names, 0 to 4. No `ZoneId` line, or a number that is not a zone,
+        /// counts as the Internet: the archive was marked, and a more trusted guess would drop the
+        /// warning. NUL bytes are skipped so a UTF-16 stream reads like an ANSI one.
+        fn zone_of(raw: &[u8]) -> u8 {
+            let text: Vec<u8> = raw.iter().copied().filter(|b| *b != 0).collect();
+            String::from_utf8_lossy(&text)
+                .lines()
+                .find_map(|line| {
+                    let (key, value) = line.split_once('=')?;
+                    if !key.trim().eq_ignore_ascii_case("ZoneId") {
+                        return None;
+                    }
+                    value.trim().parse::<u8>().ok()
+                })
+                .filter(|zone| *zone <= 4)
+                .unwrap_or(INTERNET)
+        }
+
+        /// Any failure to open or read the stream is "no mark", whatever the error.
+        pub fn read(path: &Path) -> Option<Vec<u8>> {
+            let mut raw = Vec::new();
+            File::open(stream_of(path))
+                .ok()?
+                .take(READ_CAP)
+                .read_to_end(&mut raw)
+                .ok()?;
+            Some(format!("[ZoneTransfer]\r\nZoneId={}\r\n", zone_of(&raw)).into_bytes())
+        }
+
+        pub fn write_open(_f: &File, path: &Path, v: &[u8]) {
+            let _ = OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+                .open(stream_of(path))
+                .and_then(|mut stream| stream.write_all(v));
+        }
+
+        pub fn write_path(_: &Path, _: &[u8]) {}
+
+        #[cfg(test)]
+        mod tests {
+            use super::*;
+
+            #[test]
+            fn the_zone_is_read_and_anything_unclear_is_the_internet() {
+                let rows: [(&[u8], u8); 6] = [
+                    (
+                        b"[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://a/b.cram\r\n",
+                        3,
+                    ),
+                    (b"[ZoneTransfer]\nzoneid = 4\n", 4),
+                    (b"[ZoneTransfer]\r\nZoneId=0\r\n", 0),
+                    (b"[ZoneTransfer]\r\n", 3),
+                    (b"[ZoneTransfer]\r\nZoneId=9\r\n", 3),
+                    (b"", 3),
+                ];
+                for (raw, zone) in rows {
+                    assert_eq!(zone_of(raw), zone, "{:?}", String::from_utf8_lossy(raw));
+                }
+                assert_eq!(stream_of(Path::new("a")), ".\\a:Zone.Identifier");
+            }
+
+            #[test]
+            fn a_mark_is_read_from_one_file_and_written_to_another() {
+                let d = std::env::temp_dir().join(format!("cramx-zone-{}", std::process::id()));
+                let _ = std::fs::remove_dir_all(&d);
+                std::fs::create_dir_all(&d).unwrap();
+                let archive = d.join("a.cram");
+                std::fs::write(&archive, b"x").unwrap();
+                assert_eq!(read(&archive), None, "no stream, no mark");
+                std::fs::write(
+                    stream_of(&archive),
+                    b"[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://a/b.cram\r\n",
+                )
+                .unwrap();
+                let mark = read(&archive).expect("the stream is there");
+                assert_eq!(mark, b"[ZoneTransfer]\r\nZoneId=3\r\n");
+                let out = d.join("out.bat");
+                let f = File::create(&out).unwrap();
+                write_open(&f, &out, &mark);
+                drop(f);
+                assert_eq!(std::fs::read(stream_of(&out)).unwrap(), mark);
+                let _ = std::fs::remove_dir_all(&d);
+            }
+        }
+    }
+
+    #[cfg(not(any(target_os = "macos", windows)))]
     mod imp {
         use std::path::Path;
         pub fn read(_: &Path) -> Option<Vec<u8>> {
             None
         }
-        pub fn write_open(_: &std::fs::File, _: &[u8]) {}
+        pub fn write_open(_: &std::fs::File, _: &Path, _: &[u8]) {}
         pub fn write_path(_: &Path, _: &[u8]) {}
     }
 }

@@ -9,6 +9,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- **Files extracted from a downloaded archive keep the download's mark on Windows.** Windows marks a
+  downloaded file with a `Zone.Identifier` stream naming the zone it came from, and Windows and
+  Office decide from that mark how far to trust the file. Cram wrote no such stream, so a program,
+  script or document that arrived inside a downloaded archive looked like one made on the machine.
+  Every release from 1.0.0 to 2.0.1 did this, in `cram x`, in `cram-extract` and in a self-extractor.
+  Cram now writes the archive's zone on every file it extracts, and a self-extractor writes its own.
+  Directories are left unmarked, as Explorer leaves them. The address the archive was downloaded
+  from is not copied onto the extracted files. Reported by
+  [@EnisAksu](https://github.com/EnisAksu) (GHSA-7234-4wfv-ppp6).
+
+  Not covered: the mark exists only on NTFS, so files extracted to a FAT32 volume carry none. An
+  archive that Cram downloads itself (`cram dl`, with or without `--extract`) is not marked either,
+  and neither is what is extracted from it: no browser was involved.
+
 ## [2.0.1] - 2026-12-26
 
 Two fixes to the duplicates gallery in Cram Studio. The `cram` command line and the engine are the

@@ -25,8 +25,8 @@ pub struct CreatedLog {
     /// Parents already made, so the second file in a directory does not pay to make it again. See
     /// [`CreatedLog::ensure_dir`].
     ensured: Mutex<HashSet<PathBuf>>,
-    /// The archive's download quarantine, copied onto everything created here. See
-    /// [`super::quarantine`]. Unset everywhere but macOS, and there unless the archive has one.
+    /// The archive's download mark, put on what is created here. See [`super::quarantine`]. Set
+    /// only on macOS and Windows, and there only when the archive has one.
     mark: super::quarantine::Mark,
 }
 
@@ -115,7 +115,7 @@ impl CreatedLog {
             }
             Err(e) => return Err(e),
         };
-        self.mark.apply_open(&f);
+        self.mark.apply_open(&f, p);
         Ok(f)
     }
 
