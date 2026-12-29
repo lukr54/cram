@@ -19,7 +19,7 @@ features are.
 | 1.0.x – 1.3.x | no — upgrade to 2.0.x |
 | < 1.0 | there is nothing earlier |
 
-**1.0.0 was the first release** (6 August 2026) and 2.0.1 is current (26 December 2026). Only the
+**1.0.0 was the first release** (6 August 2026) and 2.0.2 is current (29 December 2026). Only the
 newest minor line is supported: there is one maintainer and no backport branch, so a fix ships in
 the next release rather than being carried backwards. Between releases it is on `main` and available
 by building from source, as soon as it is ready and pushed.
@@ -74,6 +74,7 @@ ships sooner. There is **no bug bounty**, just credit and genuine thanks.
 | fixed in | affected | issue | reported by |
 |---|---|---|---|
 | 1.3.2 | 1.0.0 – 1.3.1 | Extraction wrote through a symbolic link already in the destination, so an entry named like the link overwrote the file it pointed to, outside the output directory. `cram x`, streamed extraction and `cram-extract` were all affected. See the [changelog](CHANGELOG.md#132---2026-10-12). | [@anish833](https://github.com/anish833) |
+| 2.0.2 | 1.0.0 – 2.0.1 | On Windows, files extracted from a downloaded archive did not carry the archive's `Zone.Identifier` mark, so Windows and Office treated them as files made on the machine. `cram x`, `cram-extract` and self-extractors were all affected. See the [changelog](CHANGELOG.md#202---2026-12-29). GHSA-7234-4wfv-ppp6. | Enis Aksu ([@EnisAksu](https://github.com/EnisAksu)) |
 
 ---
 

@@ -9,6 +9,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-29
+
+One security fix, on Windows. Linux and macOS behave as in 2.0.1 and take the new number so that
+every part of a release carries one version. Cram Studio is rebuilt at 2.0.2 with the fixed engine
+inside and is otherwise the same as 2.0.1. The macOS build of Studio is still not signed by Apple,
+and the steps to open it are in the 2.0.1 notes. The Firefox add-on is unchanged and stays at
+1.1.0.
+
 ### Security
 
 - **Files extracted from a downloaded archive keep the download's mark on Windows.** Windows marks a
@@ -1028,4 +1036,5 @@ Full policy, scope and reporting channel: [`SECURITY.md`](SECURITY.md).
 [1.3.2]: https://github.com/lukr54/cram/releases/tag/v1.3.2
 [2.0.0]: https://github.com/lukr54/cram/releases/tag/v2.0.0
 [2.0.1]: https://github.com/lukr54/cram/releases/tag/v2.0.1
-[Unreleased]: https://github.com/lukr54/cram/compare/v2.0.1...HEAD
+[2.0.2]: https://github.com/lukr54/cram/releases/tag/v2.0.2
+[Unreleased]: https://github.com/lukr54/cram/compare/v2.0.2...HEAD
